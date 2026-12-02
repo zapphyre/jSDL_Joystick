@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.WatchEvent;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,6 +56,7 @@ public class JoyWorker implements DeviceDriver {
     private final Sinks.Many<AxisReading> axisStream = Sinks.many().multicast().directBestEffort();
     private final Sinks.Many<SourceState> sourceStateStream = Sinks.many().multicast().directBestEffort();
     private final List<Runnable> teardowns = new CopyOnWriteArrayList<>();
+    private final AtomicReference<Controller> activeController = new AtomicReference<>();
 
     public JoyWorker(Integer... deviceIds) {
         this.deviceIds = List.of(deviceIds);
@@ -92,10 +95,12 @@ public class JoyWorker implements DeviceDriver {
             ControllerDevice device = new ControllerDevice(
                     axisMappings, buttonMappings, new GamepadDevice(controller.name(), controller.device()), j);
 
+            activeController.set(controller);
             Runnable stopPoller = startPoller(device, stateBuilder);
             sourceStateStream.tryEmitNext(stateBuilder.connected(true).build());
 
             Runnable teardown = () -> {
+                activeController.compareAndSet(controller, null);
                 j.close();
                 stopPoller.run();
                 sourceStateStream.tryEmitNext(stateBuilder.connected(false).build());
@@ -210,6 +215,33 @@ public class JoyWorker implements DeviceDriver {
         } finally {
             ofNullable(sdl).ifPresent(SDLJoystick::close);
         }
+    }
+
+    @Override
+    public DeviceDescription describeSelf() {
+        return ofNullable(activeController.get())
+                .map(JoyWorker::describeController)
+                .orElseGet(() -> new DeviceDescription("Linux Gamepad", null, defaultControlCodes()));
+    }
+
+    static DeviceDescription describeController(Controller controller) {
+        Map<InputControl, String> codes = translate(controller.mapping()).stream()
+                .collect(toMap(
+                        b -> InputControl.resolve(b.getButtonName()),
+                        ButtonNamePosition::getButtonCode,
+                        (a, b) -> a,
+                        LinkedHashMap::new));
+        return new DeviceDescription(controller.name(), controller.device(), Collections.unmodifiableMap(codes));
+    }
+
+    static Map<InputControl, String> defaultControlCodes() {
+        return Arrays.stream(EButtonAxisMapping.values())
+                .filter(c -> c != EButtonAxisMapping.OTHER)
+                .collect(toMap(
+                        Function.identity(),
+                        EButtonAxisMapping::getMapping,
+                        (a, b) -> a,
+                        LinkedHashMap::new));
     }
 
     @Override

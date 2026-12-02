@@ -92,15 +92,9 @@ public class IntrospectedEventFactory {
                     .map(AxisMapper.mapHorizontal);
 
             Disposable subscribe = Flux.merge(fromStream(vertical), fromStream(horizontal))
-                    .map(q -> {
-                        Set<String> modNames = MODIFIER.getIntrospector().getModifiersResetEvents();
-                        return q.withModifiers(modNames.stream()
-                                        .map(EButtonAxisMapping::getByMappingName)
-                                        .collect(Collectors.toSet()))
-                                .withModifierControls(modNames.stream()
-                                        .map(InputControl::resolve)
-                                        .collect(Collectors.toSet()));
-                    })
+                    .map(q -> q.withModifiers(MODIFIER.getIntrospector().getModifiersResetEvents().stream()
+                            .map(InputControl::resolve)
+                            .collect(Collectors.toSet())))
                     .map(q -> q.withDevice(axisStates.device()))
                     .subscribe(qualifiedEventStream::tryEmitNext);
 
@@ -176,18 +170,11 @@ public class IntrospectedEventFactory {
                 .map(p -> GamepadEvent.builder()
                         .qualified(EQualificationType.MULTIPLE) // maybe too early set / too high of a qualif.
                         .position(p.getValue())
-                        .control(axis)
                         .type(axis)
                         .build())
-                .map(p -> {
-                    Set<String> modNames = MODIFIER.getIntrospector().getModifiersResetEvents();
-                    return p.withModifiers(modNames.stream()
-                                    .map(EButtonAxisMapping::getByMappingName)
-                                    .collect(Collectors.toSet()))
-                            .withModifierControls(modNames.stream()
-                                    .map(InputControl::resolve)
-                                    .collect(Collectors.toSet()));
-                })
+                .map(p -> p.withModifiers(MODIFIER.getIntrospector().getModifiersResetEvents().stream()
+                        .map(InputControl::resolve)
+                        .collect(Collectors.toSet())))
                 .map(e -> e.withDevice(q.device()))
                 ;
     }

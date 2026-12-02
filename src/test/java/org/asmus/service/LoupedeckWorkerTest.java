@@ -4,6 +4,8 @@ import org.asmus.builder.EventProducer;
 import org.asmus.builder.IntrospectedEventFactory;
 import org.asmus.loupedeck.LoupedeckConfig;
 import org.asmus.model.AxisReading;
+import org.asmus.model.Controller;
+import org.asmus.model.DeviceDescription;
 import org.asmus.model.EButtonAxisMapping;
 import org.asmus.model.ELoupedeckControl;
 import org.asmus.model.EQualificationType;
@@ -21,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -65,13 +68,13 @@ class LoupedeckWorkerTest {
         }
 
         assertTrue(qualified.stream().anyMatch(e ->
-                e.getControl() == EButtonAxisMapping.A && e.getQualified() == EQualificationType.RELEASE));
+                e.getType() == EButtonAxisMapping.A && e.getQualified() == EQualificationType.RELEASE));
         assertTrue(qualified.stream().anyMatch(e ->
-                e.getControl() == ELoupedeckControl.UNDO && e.getQualified() == EQualificationType.RELEASE));
+                e.getType() == ELoupedeckControl.UNDO && e.getQualified() == EQualificationType.RELEASE));
     }
 
     @Test
-    void resolvesTypedLoupedeckControlsAndModifiersThroughEventProducer(@TempDir Path tmp) throws Exception {
+    void resolvesUnifiedTypeAndModifiersThroughEventProducer(@TempDir Path tmp) throws Exception {
         Path fakeRawMidi = tmp.resolve("midiC9D0");
         Files.write(fakeRawMidi, new byte[]{
                 (byte) 0x90, 0x6E, 0x40, // fn press (modifier)
@@ -113,12 +116,42 @@ class LoupedeckWorkerTest {
         assertEquals(1024, axes.get(0).values().get("contrast"));
 
         assertTrue(qualified.stream().anyMatch(e ->
-                e.getControl() == ELoupedeckControl.UNDO
+                e.getType() == ELoupedeckControl.UNDO
                         && e.getQualified() == EQualificationType.RELEASE
-                        && e.getModifierControls().equals(Set.of(ELoupedeckControl.FN))));
+                        && e.getModifiers().equals(Set.of(ELoupedeckControl.FN))));
         assertTrue(qualified.stream().anyMatch(e ->
-                e.getControl() == ELoupedeckControl.CONTRAST_CW
+                e.getType() == ELoupedeckControl.CONTRAST_CW
                         && e.getQualified() == EQualificationType.PUSH));
+    }
+
+    @Test
+    void describesSelfForLoupedeckJoyWorkerAndComposer() {
+        try (LoupedeckWorker loupedeck = new LoupedeckWorker();
+             JoyWorker joy = new JoyWorker();
+             ControllerComposer composer = ControllerComposer.of(joy, loupedeck)) {
+
+            DeviceDescription ldDesc = loupedeck.describeSelf();
+            assertEquals("Loupedeck+", ldDesc.deviceName());
+            assertEquals(106, ldDesc.controlCodes().size());
+            assertEquals("0x5f", ldDesc.controlCodes().get(ELoupedeckControl.UNDO));
+            assertEquals("0x2e:cw", ldDesc.controlCodes().get(ELoupedeckControl.CONTRAST_CW));
+
+            DeviceDescription joyDefault = joy.describeSelf();
+            assertEquals("Linux Gamepad", joyDefault.deviceName());
+            assertEquals("leftshoulder", joyDefault.controlCodes().get(EButtonAxisMapping.BUMPER_LEFT));
+
+            DeviceDescription joySdl = JoyWorker.describeController(new Controller(
+                    6, 11, "/dev/input/js0",
+                    "0300,Xbox,a:b0,b:b1,leftshoulder:b4,leftx:a0,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,",
+                    "Xbox"));
+            assertEquals("b0", joySdl.controlCodes().get(EButtonAxisMapping.A));
+            assertEquals("b4", joySdl.controlCodes().get(EButtonAxisMapping.BUMPER_LEFT));
+            assertEquals("a0", joySdl.controlCodes().get(EButtonAxisMapping.LEFT_STICK_X));
+
+            assertEquals(2, composer.describeSelf().size());
+            assertEquals("0x5f", composer.describeAllControls().get(ELoupedeckControl.UNDO));
+            assertEquals("leftshoulder", composer.describeAllControls().get(EButtonAxisMapping.BUMPER_LEFT));
+        }
     }
 
     static class StubGamepadDriver implements DeviceDriver {
@@ -136,6 +169,11 @@ class LoupedeckWorkerTest {
         @Override
         public Runnable start() {
             return this::close;
+        }
+
+        @Override
+        public DeviceDescription describeSelf() {
+            return new DeviceDescription(dev.name(), dev.dev(), Map.of(EButtonAxisMapping.A, "b0"));
         }
 
         @Override

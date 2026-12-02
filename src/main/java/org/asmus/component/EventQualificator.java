@@ -52,25 +52,17 @@ public class EventQualificator {
         return q -> {
             String name = q.getRelease().getName();
             return GamepadEvent.builder()
-                    .control(InputControl.resolve(name))
-                    .type(EButtonAxisMapping.getByMappingName(name))
+                    .type(InputControl.resolve(name))
                     .multiplicity(multiplicity)
                     .longPress(computeIsLongPress(q))
                     .modifiers(convertModifiers(q))
-                    .modifierControls(convertModifierControls(q))
                     .eventName(name)
                     .position(1)
                     .build();
         };
     }
 
-    Set<EButtonAxisMapping> convertModifiers(ButtonClick click) {
-        return click.getModifiers().stream()
-                .map(EButtonAxisMapping::getByMappingName)
-                .collect(Collectors.toSet());
-    }
-
-    Set<InputControl> convertModifierControls(ButtonClick click) {
+    Set<InputControl> convertModifiers(ButtonClick click) {
         return click.getModifiers().stream()
                 .map(InputControl::resolve)
                 .collect(Collectors.toSet());

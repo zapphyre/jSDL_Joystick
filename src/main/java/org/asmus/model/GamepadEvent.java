@@ -12,16 +12,13 @@ import java.util.Set;
 @Builder
 public class GamepadEvent {
 
-    InputControl control;
-    EButtonAxisMapping type;
+    InputControl type;
     String eventName;
     @Builder.Default
     EMultiplicity multiplicity = EMultiplicity.CLICK;
     boolean longPress;
     @Builder.Default
-    Set<EButtonAxisMapping> modifiers = new HashSet<>();
-    @Builder.Default
-    Set<InputControl> modifierControls = new HashSet<>();
+    Set<InputControl> modifiers = new HashSet<>();
     ELogicalEventType logicalEventType;
 
     @Builder.Default

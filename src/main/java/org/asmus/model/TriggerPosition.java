@@ -11,6 +11,6 @@ import java.util.Set;
 @Builder
 public class TriggerPosition {
     int position;
-    EButtonAxisMapping type;
-    Set<EButtonAxisMapping> modifiers;
+    InputControl type;
+    Set<InputControl> modifiers;
 }

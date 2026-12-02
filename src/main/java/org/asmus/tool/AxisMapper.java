@@ -16,20 +16,16 @@ public class AxisMapper {
     public static Function<Map.Entry<String, Integer>, GamepadEvent> mapVertical =
             q -> q.getValue() > 0 ?
                     builder
-                            .control(EButtonAxisMapping.DOWN)
                             .type(EButtonAxisMapping.DOWN)
                             .build() : builder
-                    .control(EButtonAxisMapping.UP)
                     .type(EButtonAxisMapping.UP)
                     .build();
 
     public static Function<Map.Entry<String, Integer>, GamepadEvent> mapHorizontal =
             q -> q.getValue() > 0 ?
                     builder
-                            .control(EButtonAxisMapping.RIGHT)
                             .type(EButtonAxisMapping.RIGHT)
                             .build() : builder
-                    .control(EButtonAxisMapping.LEFT)
                     .type(EButtonAxisMapping.LEFT)
                     .build();
 

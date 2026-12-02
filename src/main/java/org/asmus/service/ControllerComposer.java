@@ -1,6 +1,8 @@
 package org.asmus.service;
 
 import org.asmus.model.AxisReading;
+import org.asmus.model.DeviceDescription;
+import org.asmus.model.InputControl;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import reactor.core.Disposable;
@@ -9,6 +11,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +20,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * Hardware-agnostic stream composer. Aggregates any number of independent {@link DeviceDriver}s /
@@ -118,6 +123,23 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
                 .filter(type::isInstance)
                 .map(type::cast)
                 .findFirst();
+    }
+
+    public List<DeviceDescription> describeSelf() {
+        return drivers.stream()
+                .map(DeviceDriver::describeSelf)
+                .toList();
+    }
+
+    public Map<InputControl, String> describeAllControls() {
+        return Collections.unmodifiableMap(drivers.stream()
+                .map(DeviceDriver::describeSelf)
+                .flatMap(d -> d.controlCodes().entrySet().stream())
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        Map.Entry::getValue,
+                        (a, b) -> a,
+                        LinkedHashMap::new)));
     }
 
     @Override

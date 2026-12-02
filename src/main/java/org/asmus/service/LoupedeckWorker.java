@@ -5,18 +5,24 @@ import lombok.extern.slf4j.Slf4j;
 import org.asmus.loupedeck.LoupedeckConfig;
 import org.asmus.loupedeck.LoupedeckFlux;
 import org.asmus.loupedeck.compat.AxisAccumulator;
+import org.asmus.loupedeck.device.DeviceDescriptor;
 import org.asmus.loupedeck.event.ButtonEvent;
 import org.asmus.loupedeck.event.ConnectionEvent;
 import org.asmus.model.AxisReading;
+import org.asmus.model.DeviceDescription;
 import org.asmus.model.GamepadDevice;
+import org.asmus.model.InputControl;
 import org.asmus.model.InputValue;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import reactor.core.publisher.Flux;
 
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * {@link DeviceDriver} backed by {@link LoupedeckFlux}. Emits physical button presses/releases,
@@ -53,10 +59,22 @@ public class LoupedeckWorker implements DeviceDriver {
         this.resetAxisOnKnobPress = resetAxisOnKnobPress;
     }
 
-    /** Starts reading from Loupedeck+ (survives unplug/replug) and returns a teardown handle. */
+    @Override
     public Runnable start() {
         flux.start();
         return this::close;
+    }
+
+    @Override
+    public DeviceDescription describeSelf() {
+        DeviceDescriptor raw = flux.describeSelf(includeRotationPulses);
+        Map<InputControl, String> mapped = raw.controlCodes().entrySet().stream()
+                .collect(Collectors.toMap(
+                        e -> InputControl.resolve(e.getKey()),
+                        Map.Entry::getValue,
+                        (a, b) -> a,
+                        LinkedHashMap::new));
+        return new DeviceDescription(raw.name(), raw.devicePath(), Collections.unmodifiableMap(mapped));
     }
 
     @Override

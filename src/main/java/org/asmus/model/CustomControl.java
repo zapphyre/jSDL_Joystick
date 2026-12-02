@@ -1,10 +1,18 @@
 package org.asmus.model;
 
 /**
- * Fallback {@link InputControl} for user-defined or custom-mapped controls (e.g. from Loupedeck
- * {@code learn} mode or future devices) that are not declared in a built-in enum.
+ * Fallback {@link InputControl} for custom-mapped or future device controls not declared in a built-in enum.
  */
-public record CustomControl(String mapping, boolean analog) implements InputControl {
+public record CustomControl(String mapping, boolean analog, EControlCategory category) implements InputControl {
+
+    public CustomControl(String mapping, boolean analog) {
+        this(mapping, analog, analog ? EControlCategory.AXIS : EControlCategory.BUTTON);
+    }
+
+    @Override
+    public String getCode() {
+        return mapping;
+    }
 
     @Override
     public String getMapping() {
@@ -14,5 +22,10 @@ public record CustomControl(String mapping, boolean analog) implements InputCont
     @Override
     public boolean isAnalog() {
         return analog;
+    }
+
+    @Override
+    public EControlCategory getCategory() {
+        return category;
     }
 }

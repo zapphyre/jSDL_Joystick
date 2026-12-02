@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.asmus.loupedeck.LoupedeckConfig;
 import org.asmus.model.AxisReading;
 import org.asmus.model.Controller;
+import org.asmus.model.DeviceDescription;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import org.asmus.service.ControllerComposer;
@@ -71,6 +72,10 @@ public class EventProducer implements InputWorker, AutoCloseable {
 
     public Optional<JoyWorker> getJoyWorker() {
         return composer.findDriver(JoyWorker.class);
+    }
+
+    public List<DeviceDescription> describeDevices() {
+        return composer.describeSelf();
     }
 
     @Override

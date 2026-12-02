@@ -21,8 +21,8 @@ public class MultiplicityQualifier extends BaseQualifier {
         Optional.ofNullable(evt)
                 .map(timingFutureMap::remove)
                 .map(this::map)
-                .filter(q -> modifiers.isEmpty() || !modifiers.removeAll(Set.of(q.getControl())))
-                .filter(q -> q.getModifierControls().isEmpty() || modifiers.addAll(q.getModifierControls()))
+                .filter(q -> modifiers.isEmpty() || !modifiers.removeAll(Set.of(q.getType())))
+                .filter(q -> q.getModifiers().isEmpty() || modifiers.addAll(q.getModifiers()))
                 .ifPresent(qualifiedEventStream::tryEmitNext);
     }
 
@@ -81,11 +81,9 @@ public class MultiplicityQualifier extends BaseQualifier {
         String name = tf.evt.getName();
         return GamepadEvent.builder()
                 .multiplicity(EMultiplicity.getByClickCount(tf.multiplicity))
-                .modifiers(tf.evt.getModifiers().stream().map(EButtonAxisMapping::getByMappingName).collect(Collectors.toSet()))
-                .modifierControls(tf.evt.getModifiers().stream().map(InputControl::resolve).collect(Collectors.toSet()))
+                .modifiers(tf.evt.getModifiers().stream().map(InputControl::resolve).collect(Collectors.toSet()))
                 .eventName(name)
-                .control(InputControl.resolve(name))
-                .type(EButtonAxisMapping.getByMappingName(name))
+                .type(InputControl.resolve(name))
                 .longPress(tf.longClick)
                 .qualified(EQualificationType.MULTIPLE)
                 .device(tf.evt.getDevice())
