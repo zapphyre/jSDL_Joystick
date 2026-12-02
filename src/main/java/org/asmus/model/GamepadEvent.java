@@ -12,6 +12,7 @@ import java.util.Set;
 @Builder
 public class GamepadEvent {
 
+    InputControl control;
     EButtonAxisMapping type;
     String eventName;
     @Builder.Default
@@ -19,6 +20,8 @@ public class GamepadEvent {
     boolean longPress;
     @Builder.Default
     Set<EButtonAxisMapping> modifiers = new HashSet<>();
+    @Builder.Default
+    Set<InputControl> modifierControls = new HashSet<>();
     ELogicalEventType logicalEventType;
 
     @Builder.Default

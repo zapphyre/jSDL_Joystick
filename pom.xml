@@ -19,7 +19,7 @@
         <logback.version>1.5.16</logback.version>
         <lombok.version>1.18.38</lombok.version>
         <reactor.version>3.6.5</reactor.version>
-        <junit.version>5.11.3</junit.version>
+        <junit.version>5.12.1</junit.version>
         <fs.watcher.version>1.0-SNAPSHOT</fs.watcher.version>
         <mapstruct.version>1.6.3</mapstruct.version>
     </properties>
@@ -35,6 +35,12 @@
             <groupId>org.asmus</groupId>
             <artifactId>jsdl-joystick-api</artifactId>
             <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.asmus</groupId>
+            <artifactId>loupedeck-driver</artifactId>
+            <version>1.0-SNAPSHOT</version>
         </dependency>
 
         <dependency>

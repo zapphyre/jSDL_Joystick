@@ -1,109 +1,99 @@
 package org.asmus.builder;
 
 import lombok.Getter;
-import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
-import org.asmus.SDLJoystick;
+import org.asmus.loupedeck.LoupedeckConfig;
+import org.asmus.model.AxisReading;
 import org.asmus.model.Controller;
+import org.asmus.model.SourceState;
+import org.asmus.model.TimedValue;
+import org.asmus.service.ControllerComposer;
+import org.asmus.service.DeviceDriver;
+import org.asmus.service.InputWorker;
 import org.asmus.service.JoyWorker;
+import org.asmus.service.LoupedeckWorker;
+import reactor.core.publisher.Flux;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.WatchEvent;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 
-import static fs.watcher.FsWatcher.watch;
-import static java.nio.file.StandardWatchEventKinds.ENTRY_CREATE;
-import static java.nio.file.StandardWatchEventKinds.ENTRY_DELETE;
-
-@Slf4j
-public class EventProducer {
+/**
+ * Convenience facade wiring independent {@link DeviceDriver}s ({@link JoyWorker}, {@link LoupedeckWorker}, ...)
+ * into a {@link ControllerComposer}. Contains no hardware-specific logic itself.
+ */
+public class EventProducer implements InputWorker, AutoCloseable {
 
     @Getter
-    private final JoyWorker worker = new JoyWorker();
+    private final ControllerComposer composer = new ControllerComposer();
+    private final LoupedeckConfig defaultLoupedeckConfig;
 
+    public EventProducer() {
+        this(LoupedeckConfig.defaults());
+    }
+
+    public EventProducer(LoupedeckConfig loupedeckConfig) {
+        this.defaultLoupedeckConfig = Objects.requireNonNull(loupedeckConfig);
+    }
+
+    /** Returns the composed {@link InputWorker} output surface (all registered drivers merged). */
+    public InputWorker getWorker() {
+        return composer;
+    }
+
+    /** Starts both Linux joystick watching ({@code /dev/input/js<id>}) and Loupedeck+ watching. */
     public List<Runnable> watchForDevices(Integer... ids) {
-        return Arrays.stream(ids)
-                .map("/dev/input/js%01d"::formatted)
-                .peek(watchFsEvents(ENTRY_CREATE, ENTRY_DELETE))
-                .map(EventProducer::getControllerMappings)
-                .filter(Objects::nonNull)
-                .filter(pathExists)
-                .map(q -> worker.watchingDevice(q.device()).apply(q))
-                .toList();
+        return List.of(watchJoysticks(ids), watchLoupedeck());
     }
 
-    Consumer<String> watchFsEvents(WatchEvent.Kind<?>... events) {
-        return q -> {
-            AtomicReference<Runnable> teardown = new AtomicReference<>(() -> {
-            });
-
-            try {
-
-                watch(Path.of(q))
-                        .forEvents(events)
-                        .onChange(c -> {
-
-                            if (c.kind() == ENTRY_CREATE)
-                                Optional.of(c.path())
-                                        .map(Path::toString)
-                                        .map(EventProducer::getControllerMappings)
-                                        .map(worker.watchingDevice(q))
-                                        .ifPresent(teardown::set);
-                            else
-                                teardown.get().run();
-
-                        });
-
-            } catch (IOException e) {
-                Optional.ofNullable(teardown.get())
-                        .ifPresent(Runnable::run);
-            }
-        };
+    /** Registers and starts a standalone {@link JoyWorker} for the given {@code /dev/input/js<id>} indices. */
+    public Runnable watchJoysticks(Integer... ids) {
+        return watchDriver(new JoyWorker(ids));
     }
 
+    /** Registers and starts a standalone {@link LoupedeckWorker} using the default {@link LoupedeckConfig}. */
+    public Runnable watchLoupedeck() {
+        return watchLoupedeck(defaultLoupedeckConfig);
+    }
 
-    static Predicate<Controller> pathExists = q -> Files.exists(Path.of(q.device()));
+    /** Registers and starts a standalone {@link LoupedeckWorker} with a custom {@link LoupedeckConfig}. */
+    public Runnable watchLoupedeck(LoupedeckConfig config) {
+        return watchDriver(new LoupedeckWorker(config));
+    }
 
-    @SneakyThrows
+    /** Registers and starts any custom {@link DeviceDriver}. */
+    public Runnable watchDriver(DeviceDriver driver) {
+        return composer.registerAndStart(driver);
+    }
+
+    public Optional<LoupedeckWorker> getLoupedeckWorker() {
+        return composer.findDriver(LoupedeckWorker.class);
+    }
+
+    public Optional<JoyWorker> getJoyWorker() {
+        return composer.findDriver(JoyWorker.class);
+    }
+
+    @Override
+    public Flux<List<TimedValue>> getButtonStream() {
+        return composer.getButtonStream();
+    }
+
+    @Override
+    public Flux<AxisReading> getAxisStream() {
+        return composer.getAxisStream();
+    }
+
+    @Override
+    public Flux<SourceState> getSourceStateStream() {
+        return composer.getSourceStateStream();
+    }
+
+    @Override
+    public void close() {
+        composer.close();
+    }
+
     public static Controller getControllerMappings(String path) {
-        System.out.println("trying to get mapping for " + path);
-        int index = Integer.parseInt(path.substring(path.length() - 1));
-        SDLJoystick sdl = null;
-
-        String controllerMapping;
-        String joystickName;
-        int axis;
-        int joystickNumButtons;
-
-        try {
-            sdl = new SDLJoystick(index);
-            boolean open = sdl.open();
-
-            if (!open)
-                return null;
-
-            axis = sdl.getJoystickNumAxes() + sdl.getJoystickNumHats() * 2;
-            controllerMapping = sdl.getControllerMapping();
-            joystickName = sdl.getJoystickName();
-            joystickNumButtons = sdl.getJoystickNumButtons();
-        } catch (Exception e) {
-            System.err.println("error while initializing SDL joystick: " + e.getMessage());
-            return null;
-        } finally {
-            Optional.ofNullable(sdl).ifPresent(SDLJoystick::close);
-        }
-
-        System.out.println("recognized controller name: " + joystickName);
-        System.out.println("controller mapping: " + controllerMapping);
-
-        return new Controller(axis, joystickNumButtons, path, controllerMapping, joystickName);
+        return JoyWorker.getControllerMappings(path);
     }
 }

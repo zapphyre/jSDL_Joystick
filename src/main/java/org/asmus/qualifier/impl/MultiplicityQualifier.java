@@ -15,14 +15,14 @@ public class MultiplicityQualifier extends BaseQualifier {
 
     private final ScheduledExecutorService executorService;
     private final Map<ButtonEvent, TimeFuture> timingFutureMap = new HashMap<>();
-    private final Set<EButtonAxisMapping> modifiers = new HashSet<>();
+    private final Set<InputControl> modifiers = new HashSet<>();
 
     void propagateEvent(ButtonEvent evt) {
         Optional.ofNullable(evt)
                 .map(timingFutureMap::remove)
                 .map(this::map)
-                .filter(q -> modifiers.isEmpty() || !modifiers.removeAll(Set.of(q.getType())))
-                .filter(q -> q.getModifiers().isEmpty() || modifiers.addAll(q.getModifiers()))
+                .filter(q -> modifiers.isEmpty() || !modifiers.removeAll(Set.of(q.getControl())))
+                .filter(q -> q.getModifierControls().isEmpty() || modifiers.addAll(q.getModifierControls()))
                 .ifPresent(qualifiedEventStream::tryEmitNext);
     }
 
@@ -78,11 +78,14 @@ public class MultiplicityQualifier extends BaseQualifier {
     }
 
     GamepadEvent map(TimeFuture tf) {
+        String name = tf.evt.getName();
         return GamepadEvent.builder()
                 .multiplicity(EMultiplicity.getByClickCount(tf.multiplicity))
                 .modifiers(tf.evt.getModifiers().stream().map(EButtonAxisMapping::getByMappingName).collect(Collectors.toSet()))
-                .eventName(tf.evt.getName())
-                .type(EButtonAxisMapping.getByMappingName(tf.evt.getName()))
+                .modifierControls(tf.evt.getModifiers().stream().map(InputControl::resolve).collect(Collectors.toSet()))
+                .eventName(name)
+                .control(InputControl.resolve(name))
+                .type(EButtonAxisMapping.getByMappingName(name))
                 .longPress(tf.longClick)
                 .qualified(EQualificationType.MULTIPLE)
                 .device(tf.evt.getDevice())

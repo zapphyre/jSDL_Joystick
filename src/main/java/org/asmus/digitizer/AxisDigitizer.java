@@ -19,6 +19,7 @@ public class AxisDigitizer {
     public Consumer<PolarCoords> digitize(EButtonAxisMapping x, int segments) {
         Segmentize segmentizer = Util.pieces(segments, 36_000, 0);
         return q -> qualifiedEventStream.tryEmitNext(GamepadEvent.builder()
+                .control(x)
                 .type(x)
                 .logicalEventType(translateAxisMove(q))
                 .position(segmentizer.segmentize((int) q.getRadius()))

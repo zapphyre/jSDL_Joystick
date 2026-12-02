@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum EButtonAxisMapping {
+public enum EButtonAxisMapping implements InputControl {
 
     A("a", false),
     B("b", false),

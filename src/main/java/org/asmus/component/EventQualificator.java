@@ -7,6 +7,7 @@ import org.asmus.model.ButtonClick;
 import org.asmus.model.EButtonAxisMapping;
 import org.asmus.model.EMultiplicity;
 import org.asmus.model.GamepadEvent;
+import org.asmus.model.InputControl;
 import reactor.core.publisher.Sinks;
 
 import java.util.HashMap;
@@ -48,19 +49,30 @@ public class EventQualificator {
     }
 
     Function<ButtonClick, GamepadEvent> toGamepadEventWith(EMultiplicity multiplicity) {
-        return q -> GamepadEvent.builder()
-                .type(EButtonAxisMapping.getByMappingName(q.getRelease().getName()))
-                .multiplicity(multiplicity)
-                .longPress(computeIsLongPress(q))
-                .modifiers(convertModifiers(q))
-                .eventName(q.getRelease().getName())
-                .position(1)
-                .build();
+        return q -> {
+            String name = q.getRelease().getName();
+            return GamepadEvent.builder()
+                    .control(InputControl.resolve(name))
+                    .type(EButtonAxisMapping.getByMappingName(name))
+                    .multiplicity(multiplicity)
+                    .longPress(computeIsLongPress(q))
+                    .modifiers(convertModifiers(q))
+                    .modifierControls(convertModifierControls(q))
+                    .eventName(name)
+                    .position(1)
+                    .build();
+        };
     }
 
     Set<EButtonAxisMapping> convertModifiers(ButtonClick click) {
         return click.getModifiers().stream()
                 .map(EButtonAxisMapping::getByMappingName)
+                .collect(Collectors.toSet());
+    }
+
+    Set<InputControl> convertModifierControls(ButtonClick click) {
+        return click.getModifiers().stream()
+                .map(InputControl::resolve)
                 .collect(Collectors.toSet());
     }
 
