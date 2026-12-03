@@ -17,8 +17,8 @@ public class EventMapper {
         return q -> {
             Map<String, Integer> coords = q.values();
 
-            int yAxisLeft = coords.get(y);
-            int xAxisLeft = coords.get(x);
+            int yAxisLeft = coords.getOrDefault(y, 0);
+            int xAxisLeft = coords.getOrDefault(x, 0);
 
             double theta = getTheta(xAxisLeft, yAxisLeft);
             double r = getR(xAxisLeft, yAxisLeft);

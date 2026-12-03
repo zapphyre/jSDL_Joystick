@@ -10,13 +10,10 @@ import org.asmus.service.JoyWorker;
 import org.asmus.tool.EventMapper;
 import reactor.core.publisher.Flux;
 
-import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.asmus.builder.IntrospectedEventFactory.actionFor;
 
@@ -35,21 +32,25 @@ public class AxisEventFactory {
                 .map(EventMapper.translateAxis(NamingConstants.RIGHT_STICK_X, NamingConstants.RIGHT_STICK_Y));
     }
 
+    static Predicate<AxisReading> hasAxes(String xAxis, String yAxis) {
+        return r -> Optional.ofNullable(r)
+                .map(AxisReading::values)
+                .filter(c -> c.containsKey(xAxis) && c.containsKey(yAxis))
+                .isPresent();
+    }
+
     static Predicate<AxisReading> shouldPass(String xAxis, String yAxis, AtomicBoolean zeroState) {
-        return r -> {
+        return hasAxes(xAxis, yAxis).and(r -> {
             Map<String, Integer> coords = r.values();
-            int x = coords.getOrDefault(xAxis, 0);
-            int y = coords.getOrDefault(yAxis, 0);
+            return coords.get(xAxis) == 0 && coords.get(yAxis) == 0
+                    ? !zeroState.getAndSet(true)
+                    : resetZeroState(zeroState);
+        });
+    }
 
-            boolean isZero = x == 0 && y == 0;
-
-            if (!isZero) {
-                zeroState.set(false);
-                return true;
-            }
-
-            return !zeroState.getAndSet(true);
-        };
+    static boolean resetZeroState(AtomicBoolean zeroState) {
+        zeroState.set(false);
+        return true;
     }
 
 }

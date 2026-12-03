@@ -8,11 +8,13 @@ import org.asmus.loupedeck.compat.AxisAccumulator;
 import org.asmus.loupedeck.device.DeviceDescriptor;
 import org.asmus.loupedeck.event.ButtonEvent;
 import org.asmus.loupedeck.event.ConnectionEvent;
+import org.asmus.loupedeck.event.RotateEvent;
 import org.asmus.model.AxisReading;
 import org.asmus.model.DeviceDescription;
 import org.asmus.model.GamepadDevice;
 import org.asmus.model.InputControl;
 import org.asmus.model.InputValue;
+import org.asmus.model.RotaryStep;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import reactor.core.publisher.Flux;
@@ -79,14 +81,19 @@ public class LoupedeckWorker implements DeviceDriver {
 
     @Override
     public Flux<List<TimedValue>> getButtonStream() {
-        return flux.buttonEvents(includeRotationPulses)
+        return flux.buttons()
                 .map(this::toTimedValues);
     }
 
     @Override
     public Flux<AxisReading> getAxisStream() {
-        return flux.axisSnapshots(axisStep, resetAxisOnKnobPress)
-                .map(this::toAxisReading);
+        return Flux.empty();
+    }
+
+    @Override
+    public Flux<RotaryStep> getRotaryStream() {
+        return flux.rotations()
+                .map(this::toRotaryStep);
     }
 
     @Override
@@ -104,8 +111,8 @@ public class LoupedeckWorker implements DeviceDriver {
         return List.of(new TimedValue(new InputValue<>(event.pressed(), event.name(), currentDevice())));
     }
 
-    private AxisReading toAxisReading(Map<String, Integer> values) {
-        return new AxisReading(values, currentDevice());
+    private RotaryStep toRotaryStep(RotateEvent event) {
+        return new RotaryStep(event.name(), event.delta(), currentDevice());
     }
 
     private GamepadDevice currentDevice() {

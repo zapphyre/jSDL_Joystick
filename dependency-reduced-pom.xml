@@ -103,7 +103,7 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
-      <version>5.11.3</version>
+      <version>5.12.1</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -130,7 +130,7 @@
     <mapstruct.version>1.6.3</mapstruct.version>
     <reactor.version>3.6.5</reactor.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <junit.version>5.11.3</junit.version>
+    <junit.version>5.12.1</junit.version>
     <logback.version>1.5.16</logback.version>
     <maven.compiler.proc>full</maven.compiler.proc>
   </properties>

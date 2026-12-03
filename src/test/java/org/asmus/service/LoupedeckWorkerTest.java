@@ -99,6 +99,7 @@ class LoupedeckWorkerTest {
             IntrospectedEventFactory factory = new IntrospectedEventFactory();
 
             producer.getWorker().getButtonStream().subscribe(factory.getButtonStream()::processButtonEvents);
+            producer.getWorker().getRotaryStream().subscribe(factory.getRotaryStream()::processRotaryEvents);
             producer.getWorker().getAxisStream().subscribe(axes::add);
             producer.getWorker().getSourceStateStream().subscribe(states::add);
             producer.getWorker().getSourceStateStream()
@@ -112,8 +113,7 @@ class LoupedeckWorkerTest {
 
         assertEquals(2, states.size());
         assertTrue(states.get(0).isConnected());
-        assertEquals(1, axes.size());
-        assertEquals(1024, axes.get(0).values().get("contrast"));
+        assertTrue(axes.isEmpty());
 
         assertTrue(qualified.stream().anyMatch(e ->
                 e.getType() == ELoupedeckControl.UNDO
@@ -122,6 +122,9 @@ class LoupedeckWorkerTest {
         assertTrue(qualified.stream().anyMatch(e ->
                 e.getType() == ELoupedeckControl.CONTRAST_CW
                         && e.getQualified() == EQualificationType.PUSH));
+        assertTrue(qualified.stream()
+                .filter(e -> e.getType() == ELoupedeckControl.CONTRAST_CW)
+                .allMatch(e -> e.getQualified() == EQualificationType.PUSH));
     }
 
     @Test

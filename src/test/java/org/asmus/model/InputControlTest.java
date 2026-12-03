@@ -38,7 +38,8 @@ class InputControlTest {
         assertTrue(EButtonAxisMapping.A.isButton());
         assertTrue(ELoupedeckControl.UNDO.isButton());
         assertTrue(ELoupedeckControl.CONTRAST.isButton());
-        assertTrue(ELoupedeckControl.CONTRAST_CW.isButton());
+        assertFalse(ELoupedeckControl.CONTRAST_CW.isButton());
+        assertTrue(ELoupedeckControl.CONTRAST_CW.isRotary());
         assertTrue(EButtonAxisMapping.UP.isDpad());
         assertFalse(EButtonAxisMapping.UP.isButton());
         assertFalse(EButtonAxisMapping.TRIGGER_LEFT.isButton());

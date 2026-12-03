@@ -1,6 +1,7 @@
 package org.asmus.service;
 
 import org.asmus.model.AxisReading;
+import org.asmus.model.RotaryStep;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import reactor.core.publisher.Flux;
@@ -14,7 +15,13 @@ public interface InputWorker {
 
     Flux<List<TimedValue>> getButtonStream();
 
-    Flux<AxisReading> getAxisStream();
+    default Flux<AxisReading> getAxisStream() {
+        return Flux.empty();
+    }
+
+    default Flux<RotaryStep> getRotaryStream() {
+        return Flux.empty();
+    }
 
     Flux<SourceState> getSourceStateStream();
 }

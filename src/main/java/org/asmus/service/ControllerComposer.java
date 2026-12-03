@@ -3,6 +3,7 @@ package org.asmus.service;
 import org.asmus.model.AxisReading;
 import org.asmus.model.DeviceDescription;
 import org.asmus.model.InputControl;
+import org.asmus.model.RotaryStep;
 import org.asmus.model.SourceState;
 import org.asmus.model.TimedValue;
 import reactor.core.Disposable;
@@ -31,6 +32,7 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
 
     private final Sinks.Many<List<TimedValue>> buttonStream = Sinks.many().multicast().directBestEffort();
     private final Sinks.Many<AxisReading> axisStream = Sinks.many().multicast().directBestEffort();
+    private final Sinks.Many<RotaryStep> rotaryStream = Sinks.many().multicast().directBestEffort();
     private final Sinks.Many<SourceState> sourceStateStream = Sinks.many().multicast().directBestEffort();
 
     private final Object emitLock = new Object();
@@ -78,6 +80,7 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
         Disposable bridge = Disposables.composite(
                 source.getButtonStream().subscribe(this::emitButtons),
                 source.getAxisStream().subscribe(this::emitAxis),
+                source.getRotaryStream().subscribe(this::emitRotary),
                 source.getSourceStateStream().subscribe(this::emitSourceState)
         );
         Runnable teardown = bridge::dispose;
@@ -97,6 +100,12 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
     private void emitAxis(AxisReading reading) {
         synchronized (emitLock) {
             axisStream.tryEmitNext(reading);
+        }
+    }
+
+    private void emitRotary(RotaryStep step) {
+        synchronized (emitLock) {
+            rotaryStream.tryEmitNext(step);
         }
     }
 
@@ -153,6 +162,11 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
     }
 
     @Override
+    public Flux<RotaryStep> getRotaryStream() {
+        return rotaryStream.asFlux();
+    }
+
+    @Override
     public Flux<SourceState> getSourceStateStream() {
         return sourceStateStream.asFlux();
     }
@@ -167,6 +181,7 @@ public class ControllerComposer implements InputWorker, AutoCloseable {
         drivers.clear();
         buttonStream.tryEmitComplete();
         axisStream.tryEmitComplete();
+        rotaryStream.tryEmitComplete();
         sourceStateStream.tryEmitComplete();
     }
 

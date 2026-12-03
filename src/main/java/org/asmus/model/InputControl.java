@@ -27,13 +27,17 @@ public sealed interface InputControl
 
     default boolean isButton() {
         return switch (getCategory()) {
-            case BUTTON, KNOB, KNOB_PULSE -> true;
-            case DPAD, AXIS, TRIGGER -> false;
+            case BUTTON, KNOB -> true;
+            case DPAD, AXIS, TRIGGER, KNOB_PULSE -> false;
         };
     }
 
     default boolean isDpad() {
         return getCategory() == EControlCategory.DPAD;
+    }
+
+    default boolean isRotary() {
+        return getCategory() == EControlCategory.KNOB_PULSE;
     }
 
     @JsonCreator

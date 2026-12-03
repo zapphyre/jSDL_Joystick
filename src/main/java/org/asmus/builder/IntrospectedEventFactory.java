@@ -3,6 +3,7 @@ package org.asmus.builder;
 import org.asmus.behaviour.ActuationBehaviour;
 import org.asmus.builder.closure.button.OsDevice;
 import org.asmus.builder.closure.button.RawArrowSource;
+import org.asmus.builder.closure.button.RawRotarySource;
 import org.asmus.digitizer.AxisDigitizer;
 import org.asmus.digitizer.EdgeTriggerDigitizer;
 import org.asmus.digitizer.StepRangeDigitizer;
@@ -29,6 +30,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.asmus.model.NamingConstants.MAX;
@@ -92,14 +94,36 @@ public class IntrospectedEventFactory {
                     .map(AxisMapper.mapHorizontal);
 
             Disposable subscribe = Flux.merge(fromStream(vertical), fromStream(horizontal))
-                    .map(q -> q.withModifiers(MODIFIER.getIntrospector().getModifiersResetEvents().stream()
-                            .map(InputControl::resolve)
-                            .collect(Collectors.toSet())))
+                    .map(q -> q.withModifiers(activeModifiers()))
                     .map(q -> q.withDevice(axisStates.device()))
                     .subscribe(qualifiedEventStream::tryEmitNext);
 
             subscribe.dispose();
         };
+    }
+
+    public RawRotarySource getRotaryStream() {
+        return step -> Optional.ofNullable(step)
+                .stream()
+                .flatMap(s -> IntStream.range(0, Math.abs(s.delta())).mapToObj(_ -> mapRotaryStep(s)))
+                .map(q -> q.withModifiers(activeModifiers()))
+                .forEach(qualifiedEventStream::tryEmitNext);
+    }
+
+    static GamepadEvent mapRotaryStep(RotaryStep step) {
+        String eventName = "%s_%s".formatted(step.name(), step.delta() > 0 ? "cw" : "ccw");
+        return GamepadEvent.builder()
+                .type(InputControl.resolve(eventName))
+                .eventName(eventName)
+                .position(1)
+                .device(step.device())
+                .build();
+    }
+
+    Set<InputControl> activeModifiers() {
+        return MODIFIER.getIntrospector().getModifiersResetEvents().stream()
+                .map(InputControl::resolve)
+                .collect(Collectors.toSet());
     }
 
     static Predicate<GamepadEvent> edgeValue = q -> Math.abs(q.getPosition()) == MAX;
@@ -172,9 +196,7 @@ public class IntrospectedEventFactory {
                         .position(p.getValue())
                         .type(axis)
                         .build())
-                .map(p -> p.withModifiers(MODIFIER.getIntrospector().getModifiersResetEvents().stream()
-                        .map(InputControl::resolve)
-                        .collect(Collectors.toSet())))
+                .map(p -> p.withModifiers(activeModifiers()))
                 .map(e -> e.withDevice(q.device()))
                 ;
     }
